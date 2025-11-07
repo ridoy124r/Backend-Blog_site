@@ -19,11 +19,16 @@ app.get("/", (req, res) => {
    
     res.render("index");
 });
+
 app.get("/login", (req, res) => {
    
     res.render("login");
 });
 
+app.get('/profile', isLoggedIn, (req, res) => {
+    
+    res.render("profile");
+})
 
 
 app.post('/register', async (req, res) => {
@@ -58,6 +63,7 @@ app.post('/register', async (req, res) => {
 
             res.cookie("token", token);
             res.send("Login successful");
+            res.redirect('/profile')
              
             res.status(201).json(newUser);
         });
@@ -87,7 +93,7 @@ app.post('/login', async (req, res) => {
 
         // Send cookie + response
         res.cookie("token", token);
-        res.send("Login successful");
+        res.redirect("/profile");
     });
 });
 
@@ -96,43 +102,67 @@ app.post('/login', async (req, res) => {
 
 
 
-app.post('/post', async (req, res) => {
-    try {
+// app.post('/post', async (req, res) => {
+//     try {
        
-        const token = req.cookies.token;
-        if (!token) return res.status(401).send("No token provided");
+//         const token = req.cookies.token;
+//         if (!token) return res.status(401).send("No token provided");
 
-        // ✅ Verify token
-        const decoded = jwt.verify(token, "password");
+//         // ✅ Verify token
+//         const decoded = jwt.verify(token, "password");
 
-        // ✅ Get data from body
-        const { content } = req.body;
+//         // ✅ Get data from body
+//         const { content } = req.body;
 
-        // ✅ Create a new post linked to the logged-in user
-        const newPost = await prisma.post.create({
-            data: {
-                content: content,
-                userId: decoded.user_id
-            },
-            select: {
-                id: true,
-                content: true,
-                date: true,
-                user: {
-                    select: { id: true, name: true, email: true }
-                }
+//         // ✅ Create a new post linked to the logged-in user
+//         const newPost = await prisma.post.create({
+//             data: {
+//                 content: content,
+//                 userId: decoded.user_id
+//             },
+//             select: {
+//                 id: true,
+//                 content: true,
+//                 date: true,
+//                 user: {
+//                     select: { id: true, name: true, email: true }
+//                 }
+//             }
+//         });
+
+//         res.status(201).json({
+//             message: "Post created successfully",
+//             post: newPost
+//         });
+//     } catch (error) {
+//         console.error(error);
+//         res.status(500).send("Error creating post");
+//     }
+// });
+
+
+function isLoggedIn(req, res, next) {
+    // Check if cookie exists and not empty
+    if (!req.cookies.token || req.cookies.token === "") {
+        return res.send("You must be logged in");
+    } else {
+        // Verify token using callback
+        jwt.verify(req.cookies.token, "password", (err, data) => {
+            if (err) {
+                return res.status(401).send("Invalid token");
             }
+            req.user = data;
+            next();
         });
-
-        res.status(201).json({
-            message: "Post created successfully",
-            post: newPost
-        });
-    } catch (error) {
-        console.error(error);
-        res.status(500).send("Error creating post");
     }
+}
+
+
+app.get("/logout", (req, res) => {
+   res.cookie("token", "")
+    res.redirect('/login')
 });
+
 
 
 //server 
